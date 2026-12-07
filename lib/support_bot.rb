@@ -9,6 +9,9 @@ module SupportBot
   # Controller the engine's controllers inherit from, so host auth before_actions apply.
   mattr_accessor :parent_controller, default: "::ApplicationController"
 
+  # Mailer the engine's mailers inherit from, so the host's from address and email layout apply.
+  mattr_accessor :parent_mailer, default: "::ApplicationMailer"
+
   # Layout used by the engine's views.
   mattr_accessor :layout, default: "support_bot/application"
 

@@ -5,6 +5,8 @@ require "rails"
 require "active_record/railtie"
 require "action_controller/railtie"
 require "action_view/railtie"
+require "action_mailer/railtie"
+require "active_job/railtie"
 require "support_bot"
 
 class Dummy < Rails::Application
@@ -13,6 +15,8 @@ class Dummy < Rails::Application
   config.hosts.clear
   config.secret_key_base = "test"
   config.logger = Logger.new(nil)
+  config.active_job.queue_adapter = :test
+  config.action_mailer.delivery_method = :test
 end
 
 Rails.application.initialize!
@@ -24,7 +28,10 @@ end
 
 ActiveRecord::Schema.verbose = false
 ActiveRecord::Schema.define do
-  create_table(:users) { |t| t.string :name }
+  create_table(:users) do |t|
+    t.string :name
+    t.string :email
+  end
   create_table(:accounts) { |t| t.string :name }
 end
 require_relative "../db/migrate/20261207000000_create_support_bot_tickets"
@@ -39,6 +46,10 @@ class Current < ActiveSupport::CurrentAttributes
   attribute :user, :tenant
 end
 
+class ApplicationMailer < ActionMailer::Base
+  default from: "help@example.com"
+end
+
 # Stands in for a Devise host: current_user + authenticate_user!
 class ApplicationController < ActionController::Base
   skip_forgery_protection
@@ -49,11 +60,13 @@ end
 require "minitest/autorun"
 
 class TicketsTest < ActionDispatch::IntegrationTest
+  include ActionMailer::TestHelper
+
   setup do
     SupportBot::Message.delete_all
     SupportBot::Ticket.delete_all
-    @alice = User.create!(name: "alice")
-    @bob = User.create!(name: "bob")
+    @alice = User.create!(name: "alice", email: "alice@example.com")
+    @bob = User.create!(name: "bob", email: "bob@example.com")
     @acme = Account.create!(name: "acme")
     @other = Account.create!(name: "other")
     SupportBot.current_tenant = -> { Account.find_by(id: request.headers["X-Tenant"]) }
@@ -156,6 +169,48 @@ class TicketsTest < ActionDispatch::IntegrationTest
     assert_select "a[href='/help/tickets/new']"     # engine helpers still win
   ensure
     SupportBot.layout = "support_bot/application"
+  end
+
+  test "opening a ticket emails its owner a link back to it on the host they used" do
+    host! "acme.example.com"
+    perform_enqueued_jobs do
+      post "/help/tickets", params: {ticket: {subject: "Login broken", body: "Help"}}, headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
+    end
+
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal ["alice@example.com"], mail.to
+    assert_match "Login broken", mail.subject
+    assert_includes mail.text_part.body.to_s, "http://acme.example.com/help/tickets/#{SupportBot::Ticket.last.id}"
+  end
+
+  test "a reply from someone else emails the owner; the owner's own reply does not" do
+    ticket = SupportBot::Ticket.create!(subject: "s", body: "b", user: @alice, tenant: @acme)
+
+    assert_emails(1) do
+      perform_enqueued_jobs do
+        post "/help/tickets/#{ticket.id}/messages", params: {message: {body: "Try clearing cache"}}, headers: {"X-User" => @bob.id, "X-Tenant" => @acme.id, "X-Staff" => "1"}
+      end
+    end
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal ["alice@example.com"], mail.to
+    assert_includes mail.text_part.body.to_s, "bob replied"
+    assert_includes mail.text_part.body.to_s, "Try clearing cache"
+
+    assert_emails(0) do
+      perform_enqueued_jobs do
+        post "/help/tickets/#{ticket.id}/messages", params: {message: {body: "Thanks"}}, headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
+      end
+    end
+  end
+
+  test "owners without an email address are skipped instead of erroring" do
+    nameless = User.create!(name: "no email")
+    assert_emails(0) do
+      perform_enqueued_jobs do
+        post "/help/tickets", params: {ticket: {subject: "s", body: "b"}}, headers: {"X-User" => nameless.id}
+      end
+    end
+    assert_response :redirect
   end
 
   test "default current_user falls back to Current.user for Rails auth hosts" do

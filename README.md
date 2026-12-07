@@ -28,9 +28,12 @@ SupportBot.configure do |c|
   c.current_user = -> { current_user }              # default: current_user, else Current.user
   c.authenticate = -> { authenticate_user! }        # default: authenticate_user!, else require_authentication
   c.parent_controller = "::ApplicationController"
+  c.parent_mailer = "::ApplicationMailer"          # emails use its from address and layout
   c.layout = "support_bot/application"            # or your own layout; its route helpers keep working
 end
 ```
+
+The ticket's owner is emailed (via `deliver_later`) when they open a ticket and whenever someone else replies.
 
 Users see only their own tickets. Staff (when `staff` returns true and there is a tenant) see every ticket in the tenant, with who opened it.
 
