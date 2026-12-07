@@ -16,7 +16,11 @@ class Dummy < Rails::Application
 end
 
 Rails.application.initialize!
-Rails.application.routes.draw { mount SupportBot::Engine, at: "/help" }
+Rails.application.routes.draw do
+  mount SupportBot::Engine, at: "/help"
+  get "/faq", to: ->(_env) { [200, {}, ["faq"]] }, as: :faq
+  root to: ->(_env) { [200, {}, ["home"]] }
+end
 
 ActiveRecord::Schema.verbose = false
 ActiveRecord::Schema.define do
@@ -141,6 +145,17 @@ class TicketsTest < ActionDispatch::IntegrationTest
     post "/help/tickets/#{ticket.id}/messages", params: {message: {body: ""}}, headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
     assert_response :unprocessable_entity
     assert_includes response.body, "Body can"
+  end
+
+  test "the engine can render inside a host layout that uses host route helpers" do
+    SupportBot.layout = "host"
+    get "/help/tickets", headers: {"X-User" => @alice.id}
+    assert_response :success
+    assert_select "a[href='/']", text: "Home"       # host root_path, not the engine's index
+    assert_select "a[href='/faq']", text: "FAQ"
+    assert_select "a[href='/help/tickets/new']"     # engine helpers still win
+  ensure
+    SupportBot.layout = "support_bot/application"
   end
 
   test "default current_user falls back to Current.user for Rails auth hosts" do

@@ -28,7 +28,7 @@ SupportBot.configure do |c|
   c.current_user = -> { current_user }              # default: current_user, else Current.user
   c.authenticate = -> { authenticate_user! }        # default: authenticate_user!, else require_authentication
   c.parent_controller = "::ApplicationController"
-  c.layout = "support_bot/application"
+  c.layout = "support_bot/application"            # or your own layout; its route helpers keep working
 end
 ```
 
