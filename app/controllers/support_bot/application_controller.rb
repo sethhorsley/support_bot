@@ -19,6 +19,9 @@ class SupportBot::ApplicationController < SupportBot.parent_controller.constanti
   # @return [Boolean] whether the user sees every ticket in the tenant
   def support_staff? = @support_staff.nil? ? (@support_staff = !!instance_exec(&SupportBot.staff)) : @support_staff
 
+  # @return [Boolean] whether to send ticket emails for this request
+  def support_emails? = !!instance_exec(&SupportBot.emails)
+
   # @return [ActiveRecord::Relation] tickets the current user may see
   def tickets = SupportBot::Ticket.visible_to(tenant: support_tenant, user: support_user, staff: support_staff?)
 end

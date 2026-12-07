@@ -5,6 +5,9 @@ class SupportBot::MessagesController < SupportBot::ApplicationController
     @ticket = tickets.find(params[:ticket_id])
     @message = SupportBot::Message.new(params.expect(message: [:body]).merge(ticket: @ticket, user: support_user))
     if @message.save
+      if support_emails? && @message.user != @ticket.user # owners don't need an email about their own reply
+        SupportBot::TicketMailer.replied(@message, ticket_url(@ticket, anchor: dom_id(@message))).deliver_later
+      end
       redirect_to ticket_path(@ticket, anchor: dom_id(@message))
     else
       render "support_bot/tickets/show", status: :unprocessable_entity

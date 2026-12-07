@@ -9,6 +9,9 @@ module SupportBot
   # Controller the engine's controllers inherit from, so host auth before_actions apply.
   mattr_accessor :parent_controller, default: "::ApplicationController"
 
+  # Mailer the engine's mailers inherit from, so the host's from address and email layout apply.
+  mattr_accessor :parent_mailer, default: "::ApplicationMailer"
+
   # Layout used by the engine's views.
   mattr_accessor :layout, default: "support_bot/application"
 
@@ -25,6 +28,11 @@ module SupportBot
   # Returns true when the current user may see every ticket in the tenant
   # (e.g. the tenant's admins), evaluated in the controller. Everyone else sees only their own.
   mattr_accessor :staff, default: -> { false }
+
+  # Whether to email ticket owners about new tickets and replies, evaluated in the controller.
+  # Return false to turn emails off (everywhere, or per tenant). Records created outside the
+  # engine's pages (imports, console, scripts) never send email.
+  mattr_accessor :emails, default: -> { true }
 
   # Forces sign-in, evaluated in the controller.
   mattr_accessor :authenticate, default: -> {
