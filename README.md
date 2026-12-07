@@ -2,6 +2,8 @@
 
 Mountable support tickets engine. Works with Devise and the Rails 8 auth generator with no config.
 
+Ticket and reply bodies are Action Text rich text, so the host needs Action Text installed (`bin/rails action_text:install`). The forms use `rich_textarea`, so they get whichever editor the host has configured (Trix, Lexxy, ...).
+
 ## Install
 
 ```ruby
@@ -35,6 +37,8 @@ end
 ```
 
 The ticket's owner is emailed (via `deliver_later`) when they open a ticket and whenever someone else replies. Only the engine's pages send email: tickets created in code (imports, console) never do.
+
+Replies have a `send_at` (default: now). A reply with a future `send_at` is scheduled: the customer doesn't see it until then. To email it at that time, deliver it with `SupportBot::TicketMailer.replied(message, url).deliver_later(wait_until: message.send_at)`; deleting the reply first cancels the email.
 
 Users see only their own tickets. Staff (when `staff` returns true and there is a tenant) see every ticket in the tenant, with who opened it.
 

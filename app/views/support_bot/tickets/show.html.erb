@@ -6,7 +6,7 @@
     <span class="text-sm text-muted-foreground"><%= @ticket.status %></span>
   </div>
   <p class="mt-1 text-sm text-muted-foreground">Opened by <%= @ticket.author_name %> <%= time_ago_in_words(@ticket.created_at) %> ago</p>
-  <div class="mt-4 whitespace-pre-line"><%= @ticket.body %></div>
+  <div class="mt-4"><%= @ticket.body %></div>
 
   <% next_status = @ticket.open? ? "closed" : "open" %>
   <%= button_to (@ticket.open? ? "Close ticket" : "Reopen ticket"), ticket_path(@ticket), method: :patch,
@@ -15,10 +15,10 @@
 </div>
 
 <ol class="mt-6 space-y-3">
-  <% @ticket.messages.each do |message| %>
+  <% @ticket.messages.sent.each do |message| %>
     <li id="<%= dom_id(message) %>" class="rounded border p-4">
-      <p class="text-sm text-muted-foreground"><%= message.author_name %> · <%= time_ago_in_words(message.created_at) %> ago</p>
-      <div class="mt-2 whitespace-pre-line"><%= message.body %></div>
+      <p class="text-sm text-muted-foreground"><%= message.author_name %> · <%= time_ago_in_words(message.send_at) %> ago</p>
+      <div class="mt-2"><%= message.body %></div>
     </li>
   <% end %>
 </ol>
@@ -28,6 +28,6 @@
     <p class="text-sm text-red-600"><%= f.object.errors.full_messages.to_sentence %></p>
   <% end %>
   <%= f.label :body, "Reply *", class: "block text-sm font-medium" %>
-  <%= f.text_area :body, required: true, rows: 4, class: "w-full rounded border bg-background p-2" %>
+  <%= f.rich_textarea :body %>
   <%= f.submit "Send reply", data: {disable_with: "Sending..."}, class: "rounded bg-primary px-3 py-2 text-sm text-primary-foreground" %>
 <% end %>

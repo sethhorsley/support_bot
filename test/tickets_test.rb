@@ -2,6 +2,7 @@ require "test_helper"
 
 class TicketsTest < ActionDispatch::IntegrationTest
   include ActionMailer::TestHelper
+  include ActiveSupport::Testing::TimeHelpers
 
   setup do
     SupportBot::Message.delete_all
@@ -60,9 +61,42 @@ class TicketsTest < ActionDispatch::IntegrationTest
     post "/help/tickets/#{ticket.id}/messages", params: {message: {body: "Any update?"}}, headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
     post "/help/tickets/#{ticket.id}/messages", params: {message: {body: "Fixed now"}}, headers: {"X-User" => @bob.id, "X-Tenant" => @acme.id, "X-Staff" => "1"}
 
-    assert_equal [["Any update?", @alice], ["Fixed now", @bob]], ticket.messages.map { [it.body, it.user] }
+    assert_equal [["Any update?", @alice], ["Fixed now", @bob]], ticket.messages.map { [it.body.to_plain_text, it.user] }
     get "/help/tickets/#{ticket.id}", headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
     assert_operator response.body.index("Any update?"), :<, response.body.index("Fixed now")
+  end
+
+  test "a scheduled reply stays hidden from the customer, and unemailed, until its send time" do
+    ticket = SupportBot::Ticket.create!(subject: "s", body: "b", user: @alice, tenant: @acme)
+    reply = ticket.messages.create!(body: "Fixed tomorrow", user: @bob, send_at: 1.hour.from_now)
+    headers = {"X-User" => @alice.id, "X-Tenant" => @acme.id}
+
+    get "/help/tickets/#{ticket.id}", headers: headers
+    refute_includes response.body, "Fixed tomorrow"
+
+    travel 2.hours do
+      get "/help/tickets/#{ticket.id}", headers: headers
+      assert_includes response.body, "Fixed tomorrow"
+    end
+
+    SupportBot::TicketMailer.replied(reply, "http://x").deliver_later(wait_until: reply.send_at)
+    assert_enqueued_with(job: SupportBot::MailDeliveryJob, at: reply.send_at)
+  end
+
+  test "a scheduled reply can't be set in the past" do
+    ticket = SupportBot::Ticket.create!(subject: "s", body: "b", user: @alice, tenant: @acme)
+    reply = ticket.messages.build(body: "late", user: @bob, send_at: 1.minute.ago)
+    refute reply.save
+    assert_includes reply.errors[:send_at], "must be in the future"
+  end
+
+  test "a scheduled reply deleted before its send time is not emailed and doesn't fail the job" do
+    ticket = SupportBot::Ticket.create!(subject: "s", body: "b", user: @alice, tenant: @acme)
+    reply = ticket.messages.create!(body: "never mind", user: @bob, send_at: 1.hour.from_now)
+    SupportBot::TicketMailer.replied(reply, "http://x").deliver_later(wait_until: reply.send_at)
+    reply.destroy!
+
+    assert_emails(0) { perform_enqueued_jobs }
   end
 
   test "customers in the same tenant cannot see each other's tickets" do

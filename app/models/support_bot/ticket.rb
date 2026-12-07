@@ -4,7 +4,8 @@ class SupportBot::Ticket < ActiveRecord::Base
 
   belongs_to :tenant, polymorphic: true, optional: true
   belongs_to :user, polymorphic: true
-  has_many :messages, -> { order(:created_at) }, class_name: "SupportBot::Message", dependent: :destroy
+  has_many :messages, -> { order(:send_at, :id) }, class_name: "SupportBot::Message", dependent: :destroy
+  has_rich_text :body
 
   enum :status, [:open, :closed]
 

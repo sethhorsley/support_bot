@@ -1,5 +1,5 @@
 <%= @message.author_name %> replied to your support request "<%= @ticket.subject %>":
 
-<%= @message.body %>
+<%= @message.body.to_plain_text %>
 
 Reply or view the conversation: <%= @url %>
