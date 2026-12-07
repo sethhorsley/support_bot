@@ -1,0 +1,15 @@
+<%= link_to "← All tickets", tickets_path, class: "text-sm text-muted-foreground" %>
+
+<div class="mt-4 rounded border p-4" id="<%= dom_id(@ticket) %>">
+  <div class="flex items-center justify-between">
+    <h1 class="text-xl font-semibold"><%= @ticket.subject %></h1>
+    <span class="text-sm text-muted-foreground"><%= @ticket.status %></span>
+  </div>
+  <p class="mt-1 text-sm text-muted-foreground">Opened <%= time_ago_in_words(@ticket.created_at) %> ago</p>
+  <div class="mt-4 whitespace-pre-line"><%= @ticket.body %></div>
+
+  <% next_status = @ticket.open? ? "closed" : "open" %>
+  <%= button_to (@ticket.open? ? "Close ticket" : "Reopen ticket"), ticket_path(@ticket), method: :patch,
+        params: {ticket: {status: next_status}}, class: "mt-4 rounded border px-3 py-2 text-sm",
+        data: {disable_with: "Saving..."} %>
+</div>

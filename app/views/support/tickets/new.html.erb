@@ -1,0 +1,16 @@
+<h1 class="mb-6 text-2xl font-semibold">New ticket</h1>
+
+<%= form_with model: @ticket, url: tickets_path, scope: :ticket, class: "space-y-4" do |f| %>
+  <% if @ticket.errors.any? %>
+    <p class="text-sm text-red-600"><%= @ticket.errors.full_messages.to_sentence %></p>
+  <% end %>
+  <div>
+    <%= f.label :subject, "Subject *", class: "block text-sm font-medium" %>
+    <%= f.text_field :subject, required: true, class: "mt-1 w-full rounded border bg-background p-2" %>
+  </div>
+  <div>
+    <%= f.label :body, "Describe the problem *", class: "block text-sm font-medium" %>
+    <%= f.text_area :body, required: true, rows: 6, class: "mt-1 w-full rounded border bg-background p-2" %>
+  </div>
+  <%= f.submit "Open ticket", data: {disable_with: "Saving..."}, class: "rounded bg-primary px-3 py-2 text-sm text-primary-foreground" %>
+<% end %>

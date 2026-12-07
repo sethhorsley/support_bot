@@ -1,0 +1,12 @@
+class CreateSupportTickets < ActiveRecord::Migration[7.2]
+  def change
+    create_table :support_tickets do |t|
+      t.references :tenant, polymorphic: true
+      t.references :user, polymorphic: true, null: false
+      t.string :subject, null: false
+      t.text :body, null: false
+      t.integer :status, null: false, default: 0
+      t.timestamps
+    end
+  end
+end
