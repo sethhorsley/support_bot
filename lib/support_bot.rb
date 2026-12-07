@@ -1,16 +1,16 @@
-require "support/version"
-require "support/engine"
+require "support_bot/version"
+require "support_bot/engine"
 
 # Mountable support tickets engine.
 #
 # Works with Devise (`current_user` / `authenticate_user!`) and the Rails 8
 # authentication generator (`Current.user` / `require_authentication`) out of the box.
-module Support
+module SupportBot
   # Controller the engine's controllers inherit from, so host auth before_actions apply.
   mattr_accessor :parent_controller, default: "::ApplicationController"
 
   # Layout used by the engine's views.
-  mattr_accessor :layout, default: "support/application"
+  mattr_accessor :layout, default: "support_bot/application"
 
   # Returns the signed-in user, evaluated in the controller.
   mattr_accessor :current_user, default: -> {
@@ -29,7 +29,7 @@ module Support
     end
   }
 
-  # @yield [Support] configuration block
+  # @yield [SupportBot] configuration block
   def self.configure
     yield self
   end

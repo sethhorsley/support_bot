@@ -1,9 +1,10 @@
 # A support ticket opened by a user, optionally within a tenant.
-class Support::Ticket < ActiveRecord::Base
-  self.table_name = "support_tickets"
+class SupportBot::Ticket < ActiveRecord::Base
+  self.table_name = "support_bot_tickets"
 
   belongs_to :tenant, polymorphic: true, optional: true
   belongs_to :user, polymorphic: true
+  has_many :messages, -> { order(:created_at) }, class_name: "SupportBot::Message", dependent: :destroy
 
   enum :status, [:open, :closed]
 

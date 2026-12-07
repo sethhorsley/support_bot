@@ -5,7 +5,7 @@ require "rails"
 require "active_record/railtie"
 require "action_controller/railtie"
 require "action_view/railtie"
-require "support"
+require "support_bot"
 
 class Dummy < Rails::Application
   config.root = __dir__
@@ -16,15 +16,17 @@ class Dummy < Rails::Application
 end
 
 Rails.application.initialize!
-Rails.application.routes.draw { mount Support::Engine, at: "/help" }
+Rails.application.routes.draw { mount SupportBot::Engine, at: "/help" }
 
 ActiveRecord::Schema.verbose = false
 ActiveRecord::Schema.define do
   create_table(:users) { |t| t.string :name }
   create_table(:accounts) { |t| t.string :name }
 end
-require_relative "../db/migrate/20261207000000_create_support_tickets"
-CreateSupportTickets.migrate(:up)
+require_relative "../db/migrate/20261207000000_create_support_bot_tickets"
+require_relative "../db/migrate/20261207150000_create_support_bot_messages"
+CreateSupportBotTickets.migrate(:up)
+CreateSupportBotMessages.migrate(:up)
 
 class User < ActiveRecord::Base; end
 class Account < ActiveRecord::Base; end
@@ -44,12 +46,13 @@ require "minitest/autorun"
 
 class TicketsTest < ActionDispatch::IntegrationTest
   setup do
-    Support::Ticket.delete_all
+    SupportBot::Message.delete_all
+    SupportBot::Ticket.delete_all
     @alice = User.create!(name: "alice")
     @bob = User.create!(name: "bob")
     @acme = Account.create!(name: "acme")
     @other = Account.create!(name: "other")
-    Support.current_tenant = -> { Account.find_by(id: request.headers["X-Tenant"]) }
+    SupportBot.current_tenant = -> { Account.find_by(id: request.headers["X-Tenant"]) }
   end
 
   test "signed-out visitors are turned away so tickets never leak" do
@@ -59,13 +62,13 @@ class TicketsTest < ActionDispatch::IntegrationTest
 
   test "a new ticket is stamped with the current user and tenant" do
     post "/help/tickets", params: {ticket: {subject: "Login broken", body: "Help"}}, headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
-    ticket = Support::Ticket.last
+    ticket = SupportBot::Ticket.last
     assert_equal [@alice, @acme, "open"], [ticket.user, ticket.tenant, ticket.status]
   end
 
   test "tenants only see their own tickets, including by direct id" do
-    mine = Support::Ticket.create!(subject: "acme issue", body: "x", user: @alice, tenant: @acme)
-    theirs = Support::Ticket.create!(subject: "other issue", body: "x", user: @bob, tenant: @other)
+    mine = SupportBot::Ticket.create!(subject: "acme issue", body: "x", user: @alice, tenant: @acme)
+    theirs = SupportBot::Ticket.create!(subject: "other issue", body: "x", user: @bob, tenant: @other)
     headers = {"X-User" => @alice.id, "X-Tenant" => @acme.id}
 
     get "/help/tickets", headers: headers
@@ -77,9 +80,9 @@ class TicketsTest < ActionDispatch::IntegrationTest
   end
 
   test "without a tenant users only see their own tickets" do
-    Support.current_tenant = -> {}
-    Support::Ticket.create!(subject: "alice issue", body: "x", user: @alice)
-    Support::Ticket.create!(subject: "bob issue", body: "x", user: @bob)
+    SupportBot.current_tenant = -> {}
+    SupportBot::Ticket.create!(subject: "alice issue", body: "x", user: @alice)
+    SupportBot::Ticket.create!(subject: "bob issue", body: "x", user: @bob)
 
     get "/help/tickets", headers: {"X-User" => @alice.id}
     assert_includes response.body, "alice issue"
@@ -87,15 +90,39 @@ class TicketsTest < ActionDispatch::IntegrationTest
   end
 
   test "a ticket can be closed" do
-    ticket = Support::Ticket.create!(subject: "s", body: "b", user: @alice, tenant: @acme)
+    ticket = SupportBot::Ticket.create!(subject: "s", body: "b", user: @alice, tenant: @acme)
     patch "/help/tickets/#{ticket.id}", params: {ticket: {status: "closed"}}, headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
     assert ticket.reload.closed?
+  end
+
+  test "replies build a thread on the ticket, attributed to whoever wrote them" do
+    ticket = SupportBot::Ticket.create!(subject: "s", body: "b", user: @alice, tenant: @acme)
+    post "/help/tickets/#{ticket.id}/messages", params: {message: {body: "Any update?"}}, headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
+    post "/help/tickets/#{ticket.id}/messages", params: {message: {body: "Fixed now"}}, headers: {"X-User" => @bob.id, "X-Tenant" => @acme.id}
+
+    assert_equal [["Any update?", @alice], ["Fixed now", @bob]], ticket.messages.map { [it.body, it.user] }
+    get "/help/tickets/#{ticket.id}", headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
+    assert_operator response.body.index("Any update?"), :<, response.body.index("Fixed now")
+  end
+
+  test "users cannot reply to another tenant's ticket" do
+    theirs = SupportBot::Ticket.create!(subject: "s", body: "b", user: @bob, tenant: @other)
+    post "/help/tickets/#{theirs.id}/messages", params: {message: {body: "sneaky"}}, headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
+    assert_response :not_found
+    assert_empty theirs.messages
+  end
+
+  test "a blank reply is rejected and shows the error" do
+    ticket = SupportBot::Ticket.create!(subject: "s", body: "b", user: @alice, tenant: @acme)
+    post "/help/tickets/#{ticket.id}/messages", params: {message: {body: ""}}, headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
+    assert_response :unprocessable_entity
+    assert_includes response.body, "Body can"
   end
 
   test "default current_user falls back to Current.user for Rails auth hosts" do
     rails_auth_controller = Object.new # no current_user method, like the Rails 8 generator
     Current.user = @bob
-    assert_equal @bob, rails_auth_controller.instance_exec(&Support.current_user)
+    assert_equal @bob, rails_auth_controller.instance_exec(&SupportBot.current_user)
   ensure
     Current.reset
   end
@@ -105,7 +132,7 @@ class TicketsTest < ActionDispatch::IntegrationTest
     controller = Object.new
     controller.define_singleton_method(:require_authentication) { called = true }
     controller.singleton_class.send(:private, :require_authentication)
-    controller.instance_exec(&Support.authenticate)
+    controller.instance_exec(&SupportBot.authenticate)
     assert called
   end
 end

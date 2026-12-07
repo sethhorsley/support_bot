@@ -1,6 +1,6 @@
-class CreateSupportTickets < ActiveRecord::Migration[7.2]
+class CreateSupportBotTickets < ActiveRecord::Migration[7.2]
   def change
-    create_table :support_tickets do |t|
+    create_table :support_bot_tickets do |t|
       t.references :tenant, polymorphic: true
       t.references :user, polymorphic: true, null: false
       t.string :subject, null: false
