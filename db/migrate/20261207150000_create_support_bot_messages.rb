@@ -1,4 +1,4 @@
-class CreateSupportBotMessages < ActiveRecord::Migration[7.2]
+class CreateSupportBotMessages < ActiveRecord::Migration[8.0]
   def change
     create_table :support_bot_messages do |t|
       t.references :ticket, null: false, foreign_key: {to_table: :support_bot_tickets}

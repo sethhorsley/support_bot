@@ -7,9 +7,12 @@ Gem::Specification.new do |spec|
   spec.version = SupportBot::VERSION
   spec.authors = ["Seth Horsley"]
   spec.summary = "Mountable support tickets engine with tenant and current_user support."
+  spec.homepage = "https://github.com/sethhorsley/support_bot"
   spec.license = "MIT"
-  spec.files = Dir["{app,config,db,lib}/**/*", "README.md"]
+  spec.files = Dir["{app,config,db,lib}/**/*", "README.md", "LICENSE.txt"]
   spec.require_paths = ["lib"]
 
-  spec.add_dependency "rails", ">= 7.2"
+  spec.required_ruby_version = ">= 3.2"
+
+  spec.add_dependency "rails", ">= 8.0"
 end

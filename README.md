@@ -6,7 +6,7 @@ Mountable support tickets engine. Works with Devise and the Rails 8 auth generat
 
 ```ruby
 # Gemfile
-gem "support_bot", path: "lib/support_bot"
+gem "support_bot", github: "sethhorsley/support_bot"
 ```
 
 ```sh
@@ -36,5 +36,5 @@ With a tenant, everyone in that tenant sees all of its tickets. Without one, use
 ## Test
 
 ```sh
-cd lib/support_bot && bundle exec ruby -Itest test/tickets_test.rb
+bundle install && bundle exec rake
 ```
