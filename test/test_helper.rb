@@ -9,6 +9,7 @@ require "action_mailer/railtie"
 require "active_job/railtie"
 require "active_storage/engine"
 require "action_text/engine"
+require "importmap-rails"
 require "support_bot"
 
 class Dummy < Rails::Application

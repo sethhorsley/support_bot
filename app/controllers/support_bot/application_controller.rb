@@ -1,7 +1,7 @@
 # Base controller for the engine: host auth, current user/tenant, and ticket scoping.
 class SupportBot::ApplicationController < SupportBot.parent_controller.constantize
   layout -> { SupportBot.layout }
-  helper SupportBot::MainAppRoutesHelper
+  helper SupportBot::MainAppRoutesHelper, SupportBot::JavascriptHelper
 
   before_action { instance_exec(&SupportBot.authenticate) }
   before_action { head :unauthorized unless support_user }
