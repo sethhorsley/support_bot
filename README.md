@@ -4,6 +4,8 @@ Mountable support tickets engine. Works with Devise and the Rails 8 auth generat
 
 Ticket and reply bodies are Action Text rich text, so the host needs Action Text installed (`bin/rails action_text:install`). The forms use `rich_textarea`, so they get whichever editor the host has configured (Trix, Lexxy, ...).
 
+The default layout loads your app's JavaScript (which starts the editor) for either setup: your importmap pins with importmap-rails, otherwise the bundled `application.js` from jsbundling (esbuild, bun, rollup, webpack). With your own `layout`, load your JavaScript there as usual.
+
 ## Install
 
 ```ruby

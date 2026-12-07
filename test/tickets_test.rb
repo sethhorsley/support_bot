@@ -147,6 +147,21 @@ class TicketsTest < ActionDispatch::IntegrationTest
     SupportBot.layout = "support_bot/application"
   end
 
+  test "the default layout loads a bundled host's application.js, so the rich text editor starts" do
+    get "/help/tickets/new", headers: {"X-User" => @alice.id}
+    assert_select "head script[type=module][src='/javascripts/application.js']"
+    assert_select "script[type=importmap]", count: 0
+  end
+
+  test "the default layout loads an importmap host's pins instead" do
+    Rails.application.importmap.pin "application"
+    get "/help/tickets/new", headers: {"X-User" => @alice.id}
+    assert_select "head script[type=importmap]", text: /"application"/
+    assert_select "script[src='/javascripts/application.js']", count: 0
+  ensure
+    Rails.application.importmap.packages.delete("application")
+  end
+
   test "opening a ticket emails its owner a link back to it on the host they used" do
     host! "acme.example.com"
     perform_enqueued_jobs do
