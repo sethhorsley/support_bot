@@ -38,6 +38,15 @@ The ticket's owner is emailed (via `deliver_later`) when they open a ticket and 
 
 Users see only their own tickets. Staff (when `staff` returns true and there is a tenant) see every ticket in the tenant, with who opened it.
 
+## Customize the templates
+
+Copy the gem's templates into your app and edit them there; your copies win:
+
+```sh
+bin/rails g support_bot:views     # the pages (app/views/support_bot/tickets)
+bin/rails g support_bot:mailer    # the emails (app/views/support_bot/ticket_mailer)
+```
+
 ## Test
 
 ```sh
