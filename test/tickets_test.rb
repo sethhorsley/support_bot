@@ -71,6 +71,7 @@ class TicketsTest < ActionDispatch::IntegrationTest
     @other = Account.create!(name: "other")
     SupportBot.current_tenant = -> { Account.find_by(id: request.headers["X-Tenant"]) }
     SupportBot.staff = -> { request.headers["X-Staff"].present? }
+    SupportBot.emails = -> { true }
   end
 
   test "signed-out visitors are turned away so tickets never leak" do
@@ -199,6 +200,33 @@ class TicketsTest < ActionDispatch::IntegrationTest
     assert_emails(0) do
       perform_enqueued_jobs do
         post "/help/tickets/#{ticket.id}/messages", params: {message: {body: "Thanks"}}, headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
+      end
+    end
+  end
+
+  test "importing tickets and replies in code emails nobody" do
+    assert_emails(0) do
+      perform_enqueued_jobs do
+        ticket = SupportBot::Ticket.create!(subject: "imported", body: "b", user: @alice, tenant: @acme)
+        ticket.messages.create!(body: "imported reply", user: @bob)
+      end
+    end
+  end
+
+  test "emails can be switched off, e.g. for one tenant" do
+    quiet_tenant = @acme # the lambda runs inside the controller, so capture a local
+    SupportBot.emails = -> { support_tenant != quiet_tenant }
+    ticket = SupportBot::Ticket.create!(subject: "s", body: "b", user: @alice, tenant: @acme)
+
+    assert_emails(0) do
+      perform_enqueued_jobs do
+        post "/help/tickets", params: {ticket: {subject: "s", body: "b"}}, headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
+        post "/help/tickets/#{ticket.id}/messages", params: {message: {body: "hi"}}, headers: {"X-User" => @bob.id, "X-Tenant" => @acme.id, "X-Staff" => "1"}
+      end
+    end
+    assert_emails(1) do
+      perform_enqueued_jobs do
+        post "/help/tickets", params: {ticket: {subject: "s", body: "b"}}, headers: {"X-User" => @alice.id, "X-Tenant" => @other.id}
       end
     end
   end
