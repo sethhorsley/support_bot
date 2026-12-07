@@ -5,7 +5,7 @@ class SupportBot::ApplicationController < SupportBot.parent_controller.constanti
   before_action { instance_exec(&SupportBot.authenticate) }
   before_action { head :unauthorized unless support_user }
 
-  helper_method :support_user, :support_tenant
+  helper_method :support_user, :support_tenant, :support_staff?
 
   private
 
@@ -15,6 +15,9 @@ class SupportBot::ApplicationController < SupportBot.parent_controller.constanti
   # @return [ActiveRecord::Base, nil]
   def support_tenant = @support_tenant ||= instance_exec(&SupportBot.current_tenant)
 
+  # @return [Boolean] whether the user sees every ticket in the tenant
+  def support_staff? = @support_staff.nil? ? (@support_staff = !!instance_exec(&SupportBot.staff)) : @support_staff
+
   # @return [ActiveRecord::Relation] tickets the current user may see
-  def tickets = SupportBot::Ticket.visible_to(tenant: support_tenant, user: support_user)
+  def tickets = SupportBot::Ticket.visible_to(tenant: support_tenant, user: support_user, staff: support_staff?)
 end

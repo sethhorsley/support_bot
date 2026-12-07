@@ -8,7 +8,5 @@ class SupportBot::Message < ActiveRecord::Base
   validates :body, presence: true
 
   # @return [String] display name for the author
-  def author_name
-    user.try(:name).presence || user.try(:email).presence || "User ##{user_id}"
-  end
+  def author_name = SupportBot.display_name(user)
 end

@@ -23,7 +23,8 @@ mount SupportBot::Engine, at: "/support"
 ```ruby
 # config/initializers/support_bot.rb — lambdas run inside the controller
 SupportBot.configure do |c|
-  c.current_tenant = -> { Current.tenant }          # default: none (users see only their own tickets)
+  c.current_tenant = -> { Current.tenant }          # default: none
+  c.staff = -> { current_user.admin? }              # default: false (who sees every ticket in the tenant)
   c.current_user = -> { current_user }              # default: current_user, else Current.user
   c.authenticate = -> { authenticate_user! }        # default: authenticate_user!, else require_authentication
   c.parent_controller = "::ApplicationController"
@@ -31,7 +32,7 @@ SupportBot.configure do |c|
 end
 ```
 
-With a tenant, everyone in that tenant sees all of its tickets. Without one, users see only their own.
+Users see only their own tickets. Staff (when `staff` returns true and there is a tenant) see every ticket in the tenant, with who opened it.
 
 ## Test
 

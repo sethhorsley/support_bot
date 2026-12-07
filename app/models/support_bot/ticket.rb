@@ -10,11 +10,16 @@ class SupportBot::Ticket < ActiveRecord::Base
 
   validates :subject, :body, presence: true
 
-  # Tickets visible in a context: everything in the tenant, or the user's own when there is no tenant.
+  # Tickets visible in a context: staff see the whole tenant, everyone else only their own.
   # @param tenant [ActiveRecord::Base, nil]
   # @param user [ActiveRecord::Base]
+  # @param staff [Boolean] whether the user may see every ticket in the tenant
   # @return [ActiveRecord::Relation]
-  def self.visible_to(tenant:, user:)
-    tenant ? where(tenant: tenant) : where(tenant: nil, user: user)
+  def self.visible_to(tenant:, user:, staff: false)
+    scope = where(tenant: tenant)
+    (staff && tenant) ? scope : scope.where(user: user)
   end
+
+  # @return [String] display name of whoever opened the ticket
+  def author_name = SupportBot.display_name(user)
 end

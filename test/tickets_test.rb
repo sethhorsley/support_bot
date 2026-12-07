@@ -53,6 +53,7 @@ class TicketsTest < ActionDispatch::IntegrationTest
     @acme = Account.create!(name: "acme")
     @other = Account.create!(name: "other")
     SupportBot.current_tenant = -> { Account.find_by(id: request.headers["X-Tenant"]) }
+    SupportBot.staff = -> { request.headers["X-Staff"].present? }
   end
 
   test "signed-out visitors are turned away so tickets never leak" do
@@ -98,11 +99,34 @@ class TicketsTest < ActionDispatch::IntegrationTest
   test "replies build a thread on the ticket, attributed to whoever wrote them" do
     ticket = SupportBot::Ticket.create!(subject: "s", body: "b", user: @alice, tenant: @acme)
     post "/help/tickets/#{ticket.id}/messages", params: {message: {body: "Any update?"}}, headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
-    post "/help/tickets/#{ticket.id}/messages", params: {message: {body: "Fixed now"}}, headers: {"X-User" => @bob.id, "X-Tenant" => @acme.id}
+    post "/help/tickets/#{ticket.id}/messages", params: {message: {body: "Fixed now"}}, headers: {"X-User" => @bob.id, "X-Tenant" => @acme.id, "X-Staff" => "1"}
 
     assert_equal [["Any update?", @alice], ["Fixed now", @bob]], ticket.messages.map { [it.body, it.user] }
     get "/help/tickets/#{ticket.id}", headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
     assert_operator response.body.index("Any update?"), :<, response.body.index("Fixed now")
+  end
+
+  test "customers in the same tenant cannot see each other's tickets" do
+    SupportBot::Ticket.create!(subject: "alice issue", body: "x", user: @alice, tenant: @acme)
+    bobs = SupportBot::Ticket.create!(subject: "bob issue", body: "x", user: @bob, tenant: @acme)
+    headers = {"X-User" => @alice.id, "X-Tenant" => @acme.id}
+
+    get "/help/tickets", headers: headers
+    assert_includes response.body, "alice issue"
+    refute_includes response.body, "bob issue"
+
+    get "/help/tickets/#{bobs.id}", headers: headers
+    assert_response :not_found
+  end
+
+  test "staff see every ticket in their tenant with who opened it, but not other tenants" do
+    SupportBot::Ticket.create!(subject: "alice issue", body: "x", user: @alice, tenant: @acme)
+    SupportBot::Ticket.create!(subject: "other issue", body: "x", user: @alice, tenant: @other)
+
+    get "/help/tickets", headers: {"X-User" => @bob.id, "X-Tenant" => @acme.id, "X-Staff" => "1"}
+    assert_includes response.body, "alice issue"
+    assert_includes response.body, "alice"
+    refute_includes response.body, "other issue"
   end
 
   test "users cannot reply to another tenant's ticket" do

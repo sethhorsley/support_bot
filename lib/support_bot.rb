@@ -22,12 +22,22 @@ module SupportBot
   # Returns the current tenant (any model) or nil, evaluated in the controller.
   mattr_accessor :current_tenant, default: -> {}
 
+  # Returns true when the current user may see every ticket in the tenant
+  # (e.g. the tenant's admins), evaluated in the controller. Everyone else sees only their own.
+  mattr_accessor :staff, default: -> { false }
+
   # Forces sign-in, evaluated in the controller.
   mattr_accessor :authenticate, default: -> {
     if respond_to?(:authenticate_user!, true) then send(:authenticate_user!)
     elsif respond_to?(:require_authentication, true) then send(:require_authentication)
     end
   }
+
+  # @param user [Object] a ticket or message author
+  # @return [String] the user's name, else email, else "User #id"
+  def self.display_name(user)
+    user.try(:name).presence || user.try(:email).presence || "User ##{user.id}"
+  end
 
   # @yield [SupportBot] configuration block
   def self.configure
