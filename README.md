@@ -41,7 +41,7 @@ end
 
 The ticket's owner is emailed (via `deliver_later`) when they open a ticket and whenever someone else replies. Only the engine's pages send email: tickets created in code (imports, console) never do.
 
-Replies have a `send_at` (default: now). A reply with a future `send_at` is scheduled: the customer doesn't see it until then. To email it at that time, deliver it with `SupportBot::TicketMailer.replied(message, url).deliver_later(wait_until: message.send_at)`; deleting the reply first cancels the email.
+Replies have a `send_at` (default: now). A reply with a future `send_at` is scheduled: the customer doesn't see it until then. To email it at that time, deliver it with `SupportBot::TicketMailer.replied(message, url).deliver_later(wait_until: message.send_at)`; deleting the reply first cancels the email. To cancel without racing the send time, lock and re-check: `message.with_lock { message.scheduled? && message.destroy! }`. The delivery job takes the same lock, so a reply is never both cancelled and emailed.
 
 Users see only their own tickets. Staff (when `staff` returns true and there is a tenant) see every ticket in the tenant, with who opened it.
 

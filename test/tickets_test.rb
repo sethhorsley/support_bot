@@ -99,6 +99,18 @@ class TicketsTest < ActionDispatch::IntegrationTest
     assert_emails(0) { perform_enqueued_jobs }
   end
 
+  test "a reply cancelled after its email job has already loaded it is still not emailed" do
+    ticket = SupportBot::Ticket.create!(subject: "s", body: "b", user: @alice, tenant: @acme)
+    reply = ticket.messages.create!(body: "never mind", user: @bob, send_at: 1.hour.from_now)
+    # the job holds the reply in memory (it was deserialized at its send time)...
+    job = SupportBot::MailDeliveryJob.new("SupportBot::TicketMailer", "replied", "deliver_now", args: [reply, "http://x"])
+    SupportBot::Message.where(id: reply.id).delete_all # ...when the cancel's delete commits
+
+    assert_emails(0) { job.perform_now }
+    sent = ticket.messages.create!(body: "here you go", user: @bob)
+    assert_emails(1) { SupportBot::MailDeliveryJob.new("SupportBot::TicketMailer", "replied", "deliver_now", args: [sent, "http://x"]).perform_now }
+  end
+
   test "customers in the same tenant cannot see each other's tickets" do
     SupportBot::Ticket.create!(subject: "alice issue", body: "x", user: @alice, tenant: @acme)
     bobs = SupportBot::Ticket.create!(subject: "bob issue", body: "x", user: @bob, tenant: @acme)
