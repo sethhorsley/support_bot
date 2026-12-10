@@ -3,9 +3,12 @@ class SupportBot::Ticket < ActiveRecord::Base
   self.table_name = "support_bot_tickets"
 
   belongs_to :tenant, polymorphic: true, optional: true
-  belongs_to :user, polymorphic: true
+  # No user for records imported from someone who isn't a user of the host app (see metadata).
+  belongs_to :user, polymorphic: true, optional: true
   has_many :messages, -> { order(:send_at, :id) }, class_name: "SupportBot::Message", dependent: :destroy
   has_rich_text :body
+  # Internal notes the tenant's staff keep on a ticket. The engine never shows them to customers.
+  has_rich_text :staff_notes
 
   enum :status, [:open, :closed]
 
@@ -22,5 +25,5 @@ class SupportBot::Ticket < ActiveRecord::Base
   end
 
   # @return [String] display name of whoever opened the ticket
-  def author_name = SupportBot.display_name(user)
+  def author_name = SupportBot.display_name(user, metadata)
 end

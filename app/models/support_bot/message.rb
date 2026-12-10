@@ -4,23 +4,59 @@ class SupportBot::Message < ActiveRecord::Base
   self.table_name = "support_bot_messages"
 
   belongs_to :ticket, class_name: "SupportBot::Ticket", touch: true
-  belongs_to :user, polymorphic: true
+  # No user for records imported from someone who isn't a user of the host app (see metadata).
+  belongs_to :user, polymorphic: true, optional: true
   has_rich_text :body
 
   validates :body, presence: true
   validate :send_at_in_future, on: :create, if: :send_at
   before_create { self.send_at ||= Time.current }
 
+  # Live threads, when the host uses turbo-rails. Each reply is pushed to the ticket's two Turbo
+  # Streams, appended to the element with id dom_id(ticket, :messages):
+  # - [ticket, :staff] (SupportBot.staff_message_partial): at once, scheduled or not, then replaced at
+  #   its send_at so it no longer reads as scheduled.
+  # - [ticket, :customer] (support_bot/tickets/_message): only at send_at, when its email goes out.
+  # A deleted scheduled reply's pending broadcasts are dropped (Turbo's jobs discard missing records),
+  # and nothing is broadcast inside Message.suppressing_turbo_broadcasts (e.g. bulk imports).
+  after_create_commit :broadcast_reply, if: :broadcasts?
+  after_destroy_commit :broadcast_removal, if: :broadcasts?
+
   # Replies the customer can see: those whose send time has come.
   scope :sent, -> { where(send_at: ..Time.current) }
 
   # @return [String] display name for the author
-  def author_name = SupportBot.display_name(user)
+  def author_name = SupportBot.display_name(user, metadata)
 
   # @return [Boolean] whether the reply is waiting to be sent
   def scheduled? = send_at&.future? || false
 
   private
+
+  # @return [Boolean] whether turbo-rails is loaded and broadcasts aren't suppressed
+  def broadcasts? = respond_to?(:broadcast_append_later_to) && !self.class.suppressed_turbo_broadcasts?
+
+  def broadcast_reply
+    target = ActionView::RecordIdentifier.dom_id(ticket, :messages)
+    staff = {partial: SupportBot.staff_message_partial, locals: {message: self}}
+    broadcast_append_later_to [ticket, :staff], target: target, **staff
+    broadcast_at(send_at, [ticket, :customer], action: :append, target: target,
+      partial: "support_bot/tickets/message", locals: {message: self})
+    broadcast_at(send_at, [ticket, :staff], action: :replace, target: ActionView::RecordIdentifier.dom_id(self), **staff) if scheduled?
+  end
+
+  def broadcast_removal
+    broadcast_remove_to [ticket, :staff]
+    broadcast_remove_to [ticket, :customer]
+  end
+
+  # Queues a Turbo Stream action for later; broadcast_action_later_to can't take a time.
+  # @param time [Time] when to broadcast
+  # @param streamables [Array] the stream, as given to turbo_stream_from
+  # @param rendering [Hash] action:, target: (a DOM id), partial:, locals:
+  def broadcast_at(time, streamables, **rendering)
+    Turbo::Streams::ActionBroadcastJob.set(wait_until: time).perform_later(streamables, **rendering)
+  end
 
   def send_at_in_future
     errors.add(:send_at, "must be in the future") unless send_at.future?

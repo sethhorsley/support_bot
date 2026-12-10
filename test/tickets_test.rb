@@ -247,4 +247,31 @@ class TicketsTest < ActionDispatch::IntegrationTest
     controller.instance_exec(&SupportBot.authenticate)
     assert called
   end
+
+  test "the ticket list narrows by subject search and status, and sorts oldest first on request" do
+    headers = {"X-User" => @alice.id, "X-Tenant" => @acme.id}
+    SupportBot::Ticket.create!(subject: "Quiz won't load", body: "x", user: @alice, tenant: @acme, created_at: 2.days.ago)
+    SupportBot::Ticket.create!(subject: "Refund please", body: "x", user: @alice, tenant: @acme, status: :closed, created_at: 1.day.ago)
+
+    get "/help/tickets", params: {q: "QUIZ"}, headers: headers
+    assert_includes response.body, "Quiz won"
+    refute_includes response.body, "Refund please"
+
+    get "/help/tickets", params: {status: "closed"}, headers: headers
+    assert_includes response.body, "Refund please"
+    refute_includes response.body, "Quiz won"
+
+    get "/help/tickets", params: {sort: "oldest"}, headers: headers
+    assert_operator response.body.index("Quiz won"), :<, response.body.index("Refund please")
+  end
+
+  test "a ticket imported from someone who isn't a user keeps them in metadata and names them" do
+    ticket = SupportBot::Ticket.create!(subject: "Emailed in", body: "x", tenant: @acme,
+      metadata: {from_name: "Pat Stranger", from_email: "pat@nowhere.test"})
+    reply = ticket.messages.create!(body: "y", metadata: {from_email: "pat@nowhere.test"})
+
+    assert_nil ticket.user
+    assert_equal ["Pat Stranger", "pat@nowhere.test"], [ticket.author_name, reply.author_name]
+    assert_emails(0) { perform_enqueued_jobs { SupportBot::TicketMailer.created(ticket, "/").deliver_later } }
+  end
 end

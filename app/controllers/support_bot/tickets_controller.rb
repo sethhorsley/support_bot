@@ -3,8 +3,14 @@ class SupportBot::TicketsController < SupportBot::ApplicationController
   before_action :set_ticket, only: [:show, :update]
 
   # GET /tickets
+  # Optional filters: status (open/closed), q (searches subjects), sort=oldest (default newest first).
   def index
-    @tickets = tickets.order(created_at: :desc)
+    @tickets = tickets
+    @tickets = @tickets.where(status: params[:status]) if SupportBot::Ticket.statuses.key?(params[:status])
+    if params[:q].present?
+      @tickets = @tickets.where("LOWER(subject) LIKE ?", "%#{SupportBot::Ticket.sanitize_sql_like(params[:q].downcase)}%")
+    end
+    @tickets = @tickets.order(created_at: (params[:sort] == "oldest") ? :asc : :desc, id: :desc)
   end
 
   # GET /tickets/:id

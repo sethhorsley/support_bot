@@ -14,13 +14,10 @@
         data: {disable_with: "Saving..."} %>
 </div>
 
-<ol class="mt-6 space-y-3">
-  <% @ticket.messages.sent.each do |message| %>
-    <li id="<%= dom_id(message) %>" class="rounded border p-4">
-      <p class="text-sm text-muted-foreground"><%= message.author_name %> · <%= time_ago_in_words(message.send_at) %> ago</p>
-      <div class="mt-2"><%= message.body %></div>
-    </li>
-  <% end %>
+<%# Live replies (with turbo-rails): see SupportBot::Message. %>
+<%= turbo_stream_from @ticket, :customer if respond_to?(:turbo_stream_from) %>
+<ol id="<%= dom_id(@ticket, :messages) %>" class="mt-6 space-y-3">
+  <%= render partial: "support_bot/tickets/message", collection: @ticket.messages.sent, as: :message %>
 </ol>
 
 <%= form_with model: @message || SupportBot::Message.new, url: ticket_messages_path(@ticket), scope: :message, class: "mt-6 space-y-2" do |f| %>
