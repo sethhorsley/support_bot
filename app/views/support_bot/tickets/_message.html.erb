@@ -1,0 +1,5 @@
+<%# One sent reply in the customer's view of a ticket. Also rendered by live updates (Turbo Streams), outside any request. %>
+<li id="<%= dom_id(message) %>" class="rounded border p-4">
+  <p class="text-sm text-muted-foreground"><%= message.author_name %> · <%= time_ago_in_words(message.send_at) %> ago</p>
+  <div class="mt-2"><%= message.body %></div>
+</li>

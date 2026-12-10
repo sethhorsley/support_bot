@@ -41,9 +41,16 @@ module SupportBot
     end
   }
 
-  # @param user [Object] a ticket or message author
-  # @return [String] the user's name, else email, else "User #id"
-  def self.display_name(user)
+  # Partial that renders a reply for staff in live updates (Turbo Streams), with local `message`.
+  # Customers get support_bot/tickets/_message. Point this at the host's own staff view of a reply.
+  mattr_accessor :staff_message_partial, default: "support_bot/tickets/message"
+
+  # @param user [Object, nil] a ticket or message author; nil for an imported sender who isn't a user
+  # @param metadata [Hash] the record's metadata, which holds an imported sender's from_name/from_email
+  # @return [String] the user's name, else email, else "User #id"; for no user, the sender in metadata
+  def self.display_name(user, metadata = {})
+    return metadata["from_name"].presence || metadata["from_email"].presence || "Unknown sender" if user.nil?
+
     user.try(:name).presence || user.try(:email).presence || "User ##{user.id}"
   end
 

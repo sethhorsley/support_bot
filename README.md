@@ -35,6 +35,7 @@ SupportBot.configure do |c|
   c.parent_mailer = "::ApplicationMailer"          # emails use its from address and layout
   c.emails = -> { true }                            # return false to send no emails (all, or per tenant)
   c.layout = "support_bot/application"            # or your own layout; its route helpers keep working
+  c.staff_message_partial = "support_bot/tickets/message" # your staff view of a reply, for live updates
 end
 ```
 
@@ -43,6 +44,23 @@ The ticket's owner is emailed (via `deliver_later`) when they open a ticket and 
 Replies have a `send_at` (default: now). A reply with a future `send_at` is scheduled: the customer doesn't see it until then. To email it at that time, deliver it with `SupportBot::TicketMailer.replied(message, url).deliver_later(wait_until: message.send_at)`; deleting the reply first cancels the email.
 
 Users see only their own tickets. Staff (when `staff` returns true and there is a tenant) see every ticket in the tenant, with who opened it.
+
+The ticket list takes `q` (searches subjects), `status` (`open`/`closed`) and `sort=oldest` (default: newest first).
+
+Tickets have rich-text `staff_notes` for your team; the engine never shows them to customers, so render them in your own staff pages.
+
+### Live updates (with turbo-rails)
+
+If your app uses turbo-rails, each reply is pushed over Turbo Streams to the element with id `dom_id(ticket, :messages)`:
+
+- `turbo_stream_from ticket, :customer` gets `support_bot/tickets/_message` once the reply's `send_at` arrives. The engine's ticket page already subscribes.
+- `turbo_stream_from ticket, :staff` gets `staff_message_partial` at once (scheduled replies too), then a replace at `send_at`.
+
+Wrap bulk imports in `SupportBot::Message.suppressing_turbo_broadcasts { ... }` to send nothing.
+
+### Imported tickets
+
+Tickets and replies have a `metadata` JSON column for where they came from. Their `user` is optional, so a sender who isn't one of your users can be kept as `metadata["from_name"]` / `metadata["from_email"]`; `author_name` falls back to those. The engine's pages always set a user. After upgrading, run `bin/rails support_bot:install:migrations db:migrate`.
 
 ## Customize the templates
 

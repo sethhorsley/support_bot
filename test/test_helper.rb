@@ -9,6 +9,8 @@ require "action_mailer/railtie"
 require "active_job/railtie"
 require "active_storage/engine"
 require "action_text/engine"
+require "action_cable/engine"
+require "turbo-rails"
 require "importmap-rails"
 require "support_bot"
 
@@ -22,6 +24,7 @@ class Dummy < Rails::Application
   config.action_mailer.delivery_method = :test
   config.active_storage.service = :test
   config.active_storage.service_configurations = {test: {service: "Disk", root: Dir.tmpdir}}
+  config.action_cable.cable = {"adapter" => "test"}
 end
 
 # Appended so Active Storage's routes (direct uploads for rich text) stay drawn
