@@ -61,7 +61,7 @@ class TicketsTest < ActionDispatch::IntegrationTest
     post "/help/tickets/#{ticket.id}/messages", params: {message: {body: "Any update?"}}, headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
     post "/help/tickets/#{ticket.id}/messages", params: {message: {body: "Fixed now"}}, headers: {"X-User" => @bob.id, "X-Tenant" => @acme.id, "X-Staff" => "1"}
 
-    assert_equal [["Any update?", @alice], ["Fixed now", @bob]], ticket.messages.map { [it.body.to_plain_text, it.user] }
+    assert_equal [["Any update?", @alice], ["Fixed now", @bob]], ticket.messages.map { [it.body, it.user] }
     get "/help/tickets/#{ticket.id}", headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
     assert_operator response.body.index("Any update?"), :<, response.body.index("Fixed now")
   end
@@ -159,7 +159,7 @@ class TicketsTest < ActionDispatch::IntegrationTest
     SupportBot.layout = "support_bot/application"
   end
 
-  test "the default layout loads a bundled host's application.js, so the rich text editor starts" do
+  test "the default layout loads a bundled host's application.js" do
     get "/help/tickets/new", headers: {"X-User" => @alice.id}
     assert_select "head script[type=module][src='/javascripts/application.js']"
     assert_select "script[type=importmap]", count: 0

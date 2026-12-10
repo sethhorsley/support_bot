@@ -6,9 +6,8 @@ class SupportBot::Ticket < ActiveRecord::Base
   # No user for records imported from someone who isn't a user of the host app (see metadata).
   belongs_to :user, polymorphic: true, optional: true
   has_many :messages, -> { order(:send_at, :id) }, class_name: "SupportBot::Message", dependent: :destroy
-  has_rich_text :body
-  # Internal notes the tenant's staff keep on a ticket. The engine never shows them to customers.
-  has_rich_text :staff_notes
+  # body and staff_notes are plain text. staff_notes are internal notes the tenant's staff keep on a
+  # ticket; the engine never shows them to customers.
 
   enum :status, [:open, :closed]
 

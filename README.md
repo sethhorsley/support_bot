@@ -2,9 +2,9 @@
 
 Mountable support tickets engine. Works with Devise and the Rails 8 auth generator with no config.
 
-Ticket and reply bodies are Action Text rich text, so the host needs Action Text installed (`bin/rails action_text:install`). The forms use `rich_textarea`, so they get whichever editor the host has configured (Trix, Lexxy, ...).
+Ticket and reply bodies, and staff notes, are plain text columns. Pages and emails show them escaped, with line breaks kept.
 
-The default layout loads your app's JavaScript (which starts the editor) for either setup: your importmap pins with importmap-rails, otherwise the bundled `application.js` from jsbundling (esbuild, bun, rollup, webpack). With your own `layout`, load your JavaScript there as usual.
+The default layout loads your app's JavaScript (Turbo, live replies) for either setup: your importmap pins with importmap-rails, otherwise the bundled `application.js` from jsbundling (esbuild, bun, rollup, webpack). With your own `layout`, load your JavaScript there as usual.
 
 ## Install
 
@@ -47,7 +47,7 @@ Users see only their own tickets. Staff (when `staff` returns true and there is 
 
 The ticket list takes `q` (searches subjects), `status` (`open`/`closed`) and `sort=oldest` (default: newest first).
 
-Tickets have rich-text `staff_notes` for your team; the engine never shows them to customers, so render them in your own staff pages.
+Tickets have a plain-text `staff_notes` column for your team; the engine never shows them to customers, so render them in your own staff pages.
 
 ### Live updates (with turbo-rails)
 
