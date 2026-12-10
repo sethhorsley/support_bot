@@ -1,0 +1,6 @@
+<%= @message.author_name %> replied to "<%= @ticket.subject %>":
+
+<%= @message.body %>
+
+View the conversation: <%= @url %>
+<%= render "support_bot/ticket_mailer/staff_footer" %>

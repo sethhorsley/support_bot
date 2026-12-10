@@ -1,0 +1,4 @@
+<p><%= @message.author_name %> replied to <strong><%= @ticket.subject %></strong>:</p>
+<%= simple_format(h(@message.body)) %>
+<p><%= link_to "View the conversation", @url %></p>
+<%= render "support_bot/ticket_mailer/staff_footer" %>

@@ -8,6 +8,8 @@ class SupportBot::Ticket < ActiveRecord::Base
   has_many :messages, -> { order(:send_at, :id) }, class_name: "SupportBot::Message", dependent: :destroy
   # Files the customer attached when opening the ticket. Only when the host has Active Storage.
   has_many_attached :attachments if respond_to?(:has_many_attached)
+  # Staff following the ticket. The engine emails them about new replies; hosts add and remove them.
+  has_many :subscriptions, class_name: "SupportBot::Subscription", dependent: :delete_all
   # body and staff_notes are plain text. staff_notes are internal notes the tenant's staff keep on a
   # ticket; the engine never shows them to customers.
 
@@ -24,6 +26,21 @@ class SupportBot::Ticket < ActiveRecord::Base
     scope = where(tenant: tenant)
     (staff && tenant) ? scope : scope.where(user: user)
   end
+
+  # Follows the ticket. Does nothing if the user already does.
+  # @param user [ActiveRecord::Base]
+  # @return [SupportBot::Subscription]
+  def subscribe(user) = subscriptions.create_or_find_by!(user: user)
+
+  # @param user [ActiveRecord::Base]
+  def unsubscribe(user) = subscriptions.where(user: user).delete_all
+
+  # @param user [ActiveRecord::Base]
+  # @return [Boolean]
+  def subscribed?(user) = subscriptions.exists?(user: user)
+
+  # @return [Array<ActiveRecord::Base>] users following the ticket
+  def subscribers = subscriptions.includes(:user).filter_map(&:user)
 
   # @return [String] display name of whoever opened the ticket
   def author_name = SupportBot.display_name(user, metadata)

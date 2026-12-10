@@ -1,0 +1,5 @@
+<p><%= @ticket.author_name %> opened a support ticket:</p>
+<p><strong><%= @ticket.subject %></strong></p>
+<%= simple_format(h(@ticket.body)) %>
+<p><%= link_to "View the ticket", @url %></p>
+<%= render "support_bot/ticket_mailer/staff_footer" %>

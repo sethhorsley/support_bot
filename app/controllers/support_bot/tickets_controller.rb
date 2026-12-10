@@ -26,7 +26,12 @@ class SupportBot::TicketsController < SupportBot::ApplicationController
   def create
     @ticket = SupportBot::Ticket.new(params.expect(ticket: [:subject, :body, attachments: []]).merge(user: support_user, tenant: support_tenant))
     if @ticket.save
-      SupportBot::TicketMailer.created(@ticket, ticket_url(@ticket)).deliver_later if support_emails?
+      if support_emails?
+        SupportBot::TicketMailer.created(@ticket, ticket_url(@ticket)).deliver_later
+        (Array(instance_exec(@ticket, &SupportBot.staff_recipients)) - [@ticket.user]).each do |staff|
+          SupportBot::TicketMailer.staff_created(@ticket, staff_ticket_url(@ticket), staff).deliver_later
+        end
+      end
       redirect_to ticket_path(@ticket), notice: "Ticket opened."
     else
       render :new, status: :unprocessable_entity

@@ -29,10 +29,19 @@ module SupportBot
   # (e.g. the tenant's admins), evaluated in the controller. Everyone else sees only their own.
   mattr_accessor :staff, default: -> { false }
 
-  # Whether to email ticket owners about new tickets and replies, evaluated in the controller.
+  # Whether to email ticket owners and staff about new tickets and replies, evaluated in the controller.
   # Return false to turn emails off (everywhere, or per tenant). Records created outside the
   # engine's pages (imports, console, scripts) never send email.
   mattr_accessor :emails, default: -> { true }
+
+  # Staff to email when someone opens a ticket on the engine's pages, evaluated in the controller with
+  # the ticket. Returns users (anything with an email). The default, none, turns these emails off.
+  # Whoever opened the ticket is never emailed about it.
+  mattr_accessor :staff_recipients, default: ->(_ticket) { [] }
+
+  # Link to a ticket in staff emails, evaluated in the controller with the ticket.
+  # Default: the engine's own ticket page. Point it at your staff view of the ticket.
+  mattr_accessor :staff_ticket_url, default: ->(ticket) { ticket_url(ticket) }
 
   # Forces sign-in, evaluated in the controller.
   mattr_accessor :authenticate, default: -> {

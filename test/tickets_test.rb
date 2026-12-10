@@ -5,6 +5,7 @@ class TicketsTest < ActionDispatch::IntegrationTest
   include ActiveSupport::Testing::TimeHelpers
 
   setup do
+    SupportBot::Subscription.delete_all
     SupportBot::Message.delete_all
     SupportBot::Ticket.delete_all
     @alice = User.create!(name: "alice", email: "alice@example.com")
@@ -14,6 +15,8 @@ class TicketsTest < ActionDispatch::IntegrationTest
     SupportBot.current_tenant = -> { Account.find_by(id: request.headers["X-Tenant"]) }
     SupportBot.staff = -> { request.headers["X-Staff"].present? }
     SupportBot.emails = -> { true }
+    SupportBot.staff_recipients = ->(_ticket) { [] }
+    SupportBot.staff_ticket_url = ->(ticket) { ticket_url(ticket) }
   end
 
   test "signed-out visitors are turned away so tickets never leak" do
@@ -285,5 +288,77 @@ class TicketsTest < ActionDispatch::IntegrationTest
     assert_nil ticket.user
     assert_equal ["Pat Stranger", "pat@nowhere.test"], [ticket.author_name, reply.author_name]
     assert_emails(0) { perform_enqueued_jobs { SupportBot::TicketMailer.created(ticket, "/").deliver_later } }
+  end
+
+  test "opening a ticket emails the staff the host names, linking to the staff view, but not whoever opened it" do
+    carol = User.create!(name: "carol", email: "carol@example.com")
+    staff = [@bob, carol, @alice] # alice opens the ticket, so she gets only her own confirmation
+    SupportBot.staff_recipients = ->(_ticket) { staff }
+    SupportBot.staff_ticket_url = ->(ticket) { "https://admin.example.com/tickets/#{ticket.id}" }
+
+    perform_enqueued_jobs do
+      post "/help/tickets", params: {ticket: {subject: "Login broken", body: "Help"}}, headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
+    end
+
+    staff_mails = ActionMailer::Base.deliveries.select { it.subject == "New support ticket: Login broken" }
+    assert_equal ["bob@example.com", "carol@example.com"], staff_mails.flat_map(&:to).sort
+    assert_includes staff_mails.first.text_part.body.to_s, "https://admin.example.com/tickets/#{SupportBot::Ticket.last.id}"
+    assert_equal ["alice@example.com"], (ActionMailer::Base.deliveries - staff_mails).flat_map(&:to)
+  end
+
+  test "staff get no new-ticket emails unless the host names them" do
+    assert_emails(1) do # the owner's confirmation only
+      perform_enqueued_jobs do
+        post "/help/tickets", params: {ticket: {subject: "s", body: "b"}}, headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
+      end
+    end
+  end
+
+  test "a reply emails the ticket's subscribers, except whoever wrote it" do
+    carol = User.create!(name: "carol", email: "carol@example.com")
+    ticket = SupportBot::Ticket.create!(subject: "s", body: "b", user: @alice, tenant: @acme)
+    ticket.subscribe(@bob)
+    ticket.subscribe(carol)
+
+    perform_enqueued_jobs do
+      post "/help/tickets/#{ticket.id}/messages", params: {message: {body: "Still broken"}}, headers: {"X-User" => @bob.id, "X-Tenant" => @acme.id, "X-Staff" => "1"}
+    end
+
+    staff_mails = ActionMailer::Base.deliveries.select { it.subject.start_with?("New reply on support ticket") }
+    assert_equal [["carol@example.com"]], staff_mails.map(&:to)
+    assert_includes staff_mails.first.text_part.body.to_s, "Still broken"
+  end
+
+  test "subscribing twice keeps one subscription, and unsubscribing removes it" do
+    ticket = SupportBot::Ticket.create!(subject: "s", body: "b", user: @alice, tenant: @acme)
+    2.times { ticket.subscribe(@bob) }
+    assert_equal [@bob], ticket.subscribers
+    assert ticket.subscribed?(@bob)
+
+    ticket.unsubscribe(@bob)
+    refute ticket.subscribed?(@bob)
+  end
+
+  test "switching emails off also stops staff emails" do
+    SupportBot.emails = -> { false }
+    SupportBot.staff_recipients = ->(_ticket) { [@bob] }
+    ticket = SupportBot::Ticket.create!(subject: "s", body: "b", user: @alice, tenant: @acme)
+    ticket.subscribe(@bob)
+
+    assert_emails(0) do
+      perform_enqueued_jobs do
+        post "/help/tickets", params: {ticket: {subject: "s", body: "b"}}, headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
+        post "/help/tickets/#{ticket.id}/messages", params: {message: {body: "hi"}}, headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
+      end
+    end
+  end
+
+  test "a staff member added to a ticket is told who added them" do
+    ticket = SupportBot::Ticket.create!(subject: "Login broken", body: "b", user: @alice, tenant: @acme)
+    mail = SupportBot::TicketMailer.staff_added(ticket, "https://admin.example.com/t", @bob, @alice).deliver_now
+
+    assert_equal ["bob@example.com"], mail.to
+    assert_equal "alice added you to a support ticket: Login broken", mail.subject
+    assert_includes mail.text_part.body.to_s, "https://admin.example.com/t"
   end
 end

@@ -1,0 +1,8 @@
+<%= @ticket.author_name %> opened a support ticket:
+
+<%= @ticket.subject %>
+
+<%= @ticket.body %>
+
+View the ticket: <%= @url %>
+<%= render "support_bot/ticket_mailer/staff_footer" %>
