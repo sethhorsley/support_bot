@@ -33,9 +33,11 @@ SupportBot.configure do |c|
   c.authenticate = -> { authenticate_user! }        # default: authenticate_user!, else require_authentication
   c.parent_controller = "::ApplicationController"
   c.parent_mailer = "::ApplicationMailer"          # emails use its from address and layout
-  c.emails = -> { true }                            # return false to send no emails (all, or per tenant)
+  c.emails = -> { true }                            # return false to send no emails, to customers or staff (all, or per tenant)
   c.layout = "support_bot/application"            # or your own layout; its route helpers keep working
   c.staff_message_partial = "support_bot/tickets/message" # your staff view of a reply, for live updates
+  c.staff_recipients = ->(ticket) { ticket.tenant.admins } # default: none (no staff emails)
+  c.staff_ticket_url = ->(ticket) { admin_ticket_url(ticket) } # default: the engine's ticket page
 end
 ```
 
@@ -61,6 +63,14 @@ Wrap bulk imports in `SupportBot::Message.suppressing_turbo_broadcasts { ... }` 
 ### Imported tickets
 
 Tickets and replies have a `metadata` JSON column for where they came from. Their `user` is optional, so a sender who isn't one of your users can be kept as `metadata["from_name"]` / `metadata["from_email"]`; `author_name` falls back to those. The engine's pages always set a user. After upgrading, run `bin/rails support_bot:install:migrations db:migrate`.
+
+### Staff emails and subscriptions
+
+When someone opens a ticket on the engine's pages, each user `staff_recipients` returns is emailed (`TicketMailer.staff_created`), except whoever opened it. The default returns none, which turns these emails off.
+
+Staff can follow a ticket: `ticket.subscribe(user)`, `ticket.unsubscribe(user)`, `ticket.subscribed?(user)`, `ticket.subscribers`. When a reply is posted on the engine's pages, every subscriber except its author is emailed (`TicketMailer.staff_replied`). The engine has no staff pages, so add and remove subscribers from yours, and send `staff_replied` for replies your pages post. `TicketMailer.staff_added(ticket, url, user, added_by)` tells someone they were added. After upgrading, run `bin/rails support_bot:install:migrations db:migrate`.
+
+Staff emails link to `staff_ticket_url`. Override `support_bot/ticket_mailer/_staff_footer` (html and text) to say why staff got the email and how to stop; `action_name` says which email it is.
 
 ### Attachments
 

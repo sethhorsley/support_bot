@@ -22,6 +22,10 @@ class SupportBot::ApplicationController < SupportBot.parent_controller.constanti
   # @return [Boolean] whether to send ticket emails for this request
   def support_emails? = !!instance_exec(&SupportBot.emails)
 
+  # @param ticket [SupportBot::Ticket]
+  # @return [String] link to the ticket for staff emails
+  def staff_ticket_url(ticket) = instance_exec(ticket, &SupportBot.staff_ticket_url)
+
   # @return [ActiveRecord::Relation] tickets the current user may see
   def tickets = SupportBot::Ticket.visible_to(tenant: support_tenant, user: support_user, staff: support_staff?)
 end

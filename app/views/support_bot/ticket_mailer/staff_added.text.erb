@@ -1,0 +1,4 @@
+<%= SupportBot.display_name(@added_by) %> added you to the support ticket "<%= @ticket.subject %>". You'll get an email when someone replies.
+
+View the ticket: <%= @url %>
+<%= render "support_bot/ticket_mailer/staff_footer" %>
