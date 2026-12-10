@@ -6,6 +6,8 @@ class SupportBot::Message < ActiveRecord::Base
   belongs_to :ticket, class_name: "SupportBot::Ticket", touch: true
   # No user for records imported from someone who isn't a user of the host app (see metadata).
   belongs_to :user, polymorphic: true, optional: true
+  # Files attached to the reply. Only when the host has Active Storage.
+  has_many_attached :attachments if respond_to?(:has_many_attached)
 
   validates :body, presence: true
   validate :send_at_in_future, on: :create, if: :send_at
