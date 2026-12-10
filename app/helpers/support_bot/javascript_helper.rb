@@ -1,5 +1,5 @@
-# Loads the host app's JavaScript in the engine's default layout, so the rich text editor
-# (Trix, Lexxy, ...) starts whether the host uses importmap-rails or a bundler (jsbundling).
+# Loads the host app's JavaScript in the engine's default layout (Turbo, live replies), whether
+# the host uses importmap-rails or a bundler (jsbundling).
 module SupportBot::JavascriptHelper
   # @return [ActiveSupport::SafeBuffer] the host's importmap tags when it has pins,
   #   otherwise its bundled application.js

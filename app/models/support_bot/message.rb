@@ -6,7 +6,6 @@ class SupportBot::Message < ActiveRecord::Base
   belongs_to :ticket, class_name: "SupportBot::Ticket", touch: true
   # No user for records imported from someone who isn't a user of the host app (see metadata).
   belongs_to :user, polymorphic: true, optional: true
-  has_rich_text :body
 
   validates :body, presence: true
   validate :send_at_in_future, on: :create, if: :send_at

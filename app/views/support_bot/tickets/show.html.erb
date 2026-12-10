@@ -6,7 +6,7 @@
     <span class="text-sm text-muted-foreground"><%= @ticket.status %></span>
   </div>
   <p class="mt-1 text-sm text-muted-foreground">Opened by <%= @ticket.author_name %> <%= time_ago_in_words(@ticket.created_at) %> ago</p>
-  <div class="mt-4"><%= @ticket.body %></div>
+  <div class="mt-4"><%= simple_format(h(@ticket.body)) %></div>
 
   <% next_status = @ticket.open? ? "closed" : "open" %>
   <%= button_to (@ticket.open? ? "Close ticket" : "Reopen ticket"), ticket_path(@ticket), method: :patch,
@@ -25,6 +25,6 @@
     <p class="text-sm text-red-600"><%= f.object.errors.full_messages.to_sentence %></p>
   <% end %>
   <%= f.label :body, "Reply *", class: "block text-sm font-medium" %>
-  <%= f.rich_textarea :body %>
+  <%= f.text_area :body, rows: 4, class: "w-full rounded border px-3 py-2" %>
   <%= f.submit "Send reply", data: {disable_with: "Sending..."}, class: "rounded bg-primary px-3 py-2 text-sm text-primary-foreground" %>
 <% end %>
