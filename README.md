@@ -62,6 +62,10 @@ Wrap bulk imports in `SupportBot::Message.suppressing_turbo_broadcasts { ... }` 
 
 Tickets and replies have a `metadata` JSON column for where they came from. Their `user` is optional, so a sender who isn't one of your users can be kept as `metadata["from_name"]` / `metadata["from_email"]`; `author_name` falls back to those. The engine's pages always set a user. After upgrading, run `bin/rails support_bot:install:migrations db:migrate`.
 
+### Attachments
+
+When your app has Active Storage, tickets and replies have `has_many_attached :attachments`, and the engine's create actions accept `ticket[attachments][]` / `message[attachments][]`. The default templates don't show them: add a `file_field :attachments, multiple: true` and list `attachments` in your own templates.
+
 ## Customize the templates
 
 Copy the gem's templates into your app and edit them there; your copies win:

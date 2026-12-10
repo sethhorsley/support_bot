@@ -3,7 +3,7 @@ class SupportBot::MessagesController < SupportBot::ApplicationController
   # POST /tickets/:ticket_id/messages
   def create
     @ticket = tickets.find(params[:ticket_id])
-    @message = SupportBot::Message.new(params.expect(message: [:body]).merge(ticket: @ticket, user: support_user))
+    @message = SupportBot::Message.new(params.expect(message: [:body, attachments: []]).merge(ticket: @ticket, user: support_user))
     if @message.save
       if support_emails? && @message.user != @ticket.user # owners don't need an email about their own reply
         SupportBot::TicketMailer.replied(@message, ticket_url(@ticket, anchor: dom_id(@message))).deliver_later
