@@ -55,4 +55,11 @@ class LiveUpdatesTest < ActiveSupport::TestCase
     assert_no_turbo_stream_broadcasts [@ticket, :staff]
     assert_no_turbo_stream_broadcasts [@ticket, :customer]
   end
+
+  test "an internal note reaches the staff thread only" do
+    perform_enqueued_jobs { @ticket.messages.create!(body: "Refunded already", user: @staff, internal: true) }
+
+    assert_turbo_stream_broadcasts [@ticket, :staff], count: 1
+    assert_no_turbo_stream_broadcasts [@ticket, :customer]
+  end
 end
