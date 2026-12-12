@@ -49,7 +49,7 @@ Users see only their own tickets. Staff (when `staff` returns true and there is 
 
 The ticket list takes `q` (searches subjects), `status` (`open`/`closed`) and `sort=oldest` (default: newest first).
 
-Tickets have a plain-text `staff_notes` column for your team; the engine never shows them to customers, so render them in your own staff pages.
+Staff can leave internal notes on a ticket: messages with `internal: true` (`ticket.messages.notes`). The engine never shows them to customers, emails them, or pushes them to the customer's live thread, and `ticket.messages.sent` excludes them; show them in your own staff pages, and create them there (the engine's reply form never sets `internal`). The old `staff_notes` column is no longer written: the upgrade migration moves its text into an internal note with no author, named "Staff notes". After upgrading, run `bin/rails support_bot:install:migrations db:migrate`.
 
 ### Live updates (with turbo-rails)
 

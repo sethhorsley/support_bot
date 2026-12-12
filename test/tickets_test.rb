@@ -361,4 +361,17 @@ class TicketsTest < ActionDispatch::IntegrationTest
     assert_equal "alice added you to a support ticket: Login broken", mail.subject
     assert_includes mail.text_part.body.to_s, "https://admin.example.com/t"
   end
+
+  test "internal notes are staff-only: never shown to the customer or counted as sent" do
+    ticket = SupportBot::Ticket.create!(subject: "s", body: "b", user: @alice, tenant: @acme)
+    ticket.messages.create!(body: "Visible reply", user: @bob)
+    ticket.messages.create!(body: "Refunded, don't mention it", user: @bob, internal: true)
+
+    assert_equal ["Visible reply"], ticket.messages.sent.map(&:body)
+    assert_equal ["Refunded, don't mention it"], ticket.messages.notes.map(&:body)
+
+    get "/help/tickets/#{ticket.id}", headers: {"X-User" => @alice.id, "X-Tenant" => @acme.id}
+    assert_includes response.body, "Visible reply"
+    refute_includes response.body, "Refunded"
+  end
 end

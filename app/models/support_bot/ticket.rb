@@ -10,8 +10,8 @@ class SupportBot::Ticket < ActiveRecord::Base
   has_many_attached :attachments if respond_to?(:has_many_attached)
   # Staff following the ticket. The engine emails them about new replies; hosts add and remove them.
   has_many :subscriptions, class_name: "SupportBot::Subscription", dependent: :delete_all
-  # body and staff_notes are plain text. staff_notes are internal notes the tenant's staff keep on a
-  # ticket; the engine never shows them to customers.
+  # body is plain text. staff_notes is the old single notes field and is no longer written: notes
+  # are internal messages now (see SupportBot::Message), and the upgrade moved its text into one.
 
   enum :status, [:open, :closed]
 
